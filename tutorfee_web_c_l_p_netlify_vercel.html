@@ -38,7 +38,7 @@
     const { useState, useEffect, useMemo, useRef } = React;
 
     // ========================================================================
-    // INLINE SVG ICON HELPER (SELF-CONTAINED, ZERO EXTERNAL ICON DEPENDENCY)
+    // INLINE SVG ICON HELPER (SELF-CONTAINED)
     // ========================================================================
     const SvgIcon = ({ children, className = "w-4 h-4", ...props }) => (
       <svg
@@ -316,7 +316,6 @@
         autoSync: false
       }));
 
-      // Save to localStorage automatically on state change
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(students)); }, [students]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions)); }, [sessions]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices)); }, [invoices]);
@@ -361,7 +360,6 @@
         }
       }, [students, invoiceStudentId]);
 
-      // Derived Data
       const studentMap = useMemo(() => {
         const map = {};
         students.forEach((s) => { map[s.id] = s; });
@@ -604,7 +602,6 @@
         return { added, updated, skipped, newStudents: newStudentsCount };
       };
 
-      // Fetch user's calendar list after connecting OAuth
       const fetchUserCalendars = async (token) => {
         try {
           const resp = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', {
@@ -619,7 +616,6 @@
         }
       };
 
-      // Sync directly from Google Calendar API v3
       const syncFromGoogleApi = async (tokenOverride, calIdOverride, silent = false) => {
         const token = tokenOverride || googleAccessToken;
         const calId = (calIdOverride || googleSyncSettings.calendarId || 'primary').trim();
@@ -672,7 +668,6 @@
         }
       };
 
-      // Auto-sync every 5 minutes when connected & enabled
       useEffect(() => {
         if (!googleAccessToken || !googleSyncSettings.autoSync) return;
         const intervalId = setInterval(() => {
@@ -681,7 +676,6 @@
         return () => clearInterval(intervalId);
       }, [googleAccessToken, googleSyncSettings.autoSync, googleSyncSettings.calendarId, selectedMonth, sessions, students]);
 
-      // Export backup JSON
       const handleExportBackup = () => {
         const backup = { students, sessions, invoices, bankSettings, exportedAt: new Date().toISOString() };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -694,7 +688,6 @@
         showToast('Đã tải file sao lưu dữ liệu');
       };
 
-      // Navigation Helpers
       const [selYear, selMonthNum] = selectedMonth.split('-').map(Number);
 
       const changeMonth = (delta) => {
@@ -1980,7 +1973,7 @@
     }
 
     // ========================================================================
-    // SUB-COMPONENT: STUDENT MODAL
+    // SUB-COMPONENT: STUDENT MODAL (FLEXIBLE UNIT PRICE INPUT - STEP 1)
     // ========================================================================
     function StudentModal({ initialData, onClose, onSave }) {
       const [form, setForm] = useState({
@@ -2046,7 +2039,7 @@
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Đơn giá (VNĐ)</label>
                   <input
                     type="number"
-                    step="1000"
+                    step="1"
                     min="0"
                     value={form.unitPrice}
                     onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
@@ -2300,7 +2293,6 @@
 
             {mode === 'api' ? (
               <div className="space-y-4">
-                {/* Current Origin Helper for Google Cloud Console */}
                 <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs">
                   <div className="font-bold text-indigo-900 mb-1">Đường dẫn Authorized JavaScript origins của trang này:</div>
                   <div className="flex items-center gap-2">
@@ -2318,7 +2310,6 @@
                   </div>
                 </div>
 
-                {/* Connection Status */}
                 <div className={`flex items-center justify-between p-3 rounded-xl border text-xs ${
                   accessToken ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-600'
                 }`}>
@@ -2372,7 +2363,6 @@
                   )}
                 </div>
 
-                {/* Auto-sync toggle */}
                 <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
                   <div>
                     <div className="text-xs font-bold text-slate-800">Tự động đồng bộ mỗi 5 phút</div>
