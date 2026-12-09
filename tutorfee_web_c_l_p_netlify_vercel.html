@@ -1,0 +1,2460 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TutorFee — Quản Lý Lịch Dạy & Học Phí Gia Sư</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM Production CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel Standalone for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    @media print {
+      body * { visibility: hidden; }
+      #printable-invoice, #printable-invoice * { visibility: visible; }
+      #printable-invoice {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 16px !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // ========================================================================
+    // INLINE SVG ICON HELPER (SELF-CONTAINED, ZERO EXTERNAL ICON DEPENDENCY)
+    // ========================================================================
+    const SvgIcon = ({ children, className = "w-4 h-4", ...props }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+        {...props}
+      >
+        {children}
+      </svg>
+    );
+
+    const Icons = {
+      BookOpen: (p) => <SvgIcon {...p}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></SvgIcon>,
+      Calendar: (p) => <SvgIcon {...p}><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></SvgIcon>,
+      Users: (p) => <SvgIcon {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></SvgIcon>,
+      FileText: (p) => <SvgIcon {...p}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></SvgIcon>,
+      RefreshCw: (p) => <SvgIcon {...p}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></SvgIcon>,
+      Plus: (p) => <SvgIcon {...p}><path d="M5 12h14"/><path d="M12 5v14"/></SvgIcon>,
+      Check: (p) => <SvgIcon {...p}><polyline points="20 6 9 17 4 12"/></SvgIcon>,
+      X: (p) => <SvgIcon {...p}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></SvgIcon>,
+      Clock: (p) => <SvgIcon {...p}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></SvgIcon>,
+      DollarSign: (p) => <SvgIcon {...p}><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></SvgIcon>,
+      ChevronLeft: (p) => <SvgIcon {...p}><path d="m15 18-6-6 6-6"/></SvgIcon>,
+      ChevronRight: (p) => <SvgIcon {...p}><path d="m9 18 6-6-6-6"/></SvgIcon>,
+      Edit2: (p) => <SvgIcon {...p}><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></SvgIcon>,
+      Trash2: (p) => <SvgIcon {...p}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></SvgIcon>,
+      Printer: (p) => <SvgIcon {...p}><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></SvgIcon>,
+      Upload: (p) => <SvgIcon {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></SvgIcon>,
+      CheckCircle2: (p) => <SvgIcon {...p}><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></SvgIcon>,
+      Circle: (p) => <SvgIcon {...p}><circle cx="12" cy="12" r="10"/></SvgIcon>,
+      Phone: (p) => <SvgIcon {...p}><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></SvgIcon>,
+      Sparkles: (p) => <SvgIcon {...p}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></SvgIcon>,
+      CreditCard: (p) => <SvgIcon {...p}><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></SvgIcon>,
+      AlertCircle: (p) => <SvgIcon {...p}><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></SvgIcon>,
+      List: (p) => <SvgIcon {...p}><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></SvgIcon>,
+      Grid: (p) => <SvgIcon {...p}><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></SvgIcon>,
+      Columns: (p) => <SvgIcon {...p}><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></SvgIcon>,
+      Video: (p) => <SvgIcon {...p}><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/></SvgIcon>,
+      Copy: (p) => <SvgIcon {...p}><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></SvgIcon>,
+      Download: (p) => <SvgIcon {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></SvgIcon>,
+    };
+
+    // ========================================================================
+    // STORAGE KEYS & INITIAL SEED DATA (THÁNG 12/2026)
+    // ========================================================================
+    const STORAGE_KEYS = {
+      STUDENTS: 'tutorfee_students_v1',
+      SESSIONS: 'tutorfee_sessions_v1',
+      INVOICES: 'tutorfee_invoices_v1',
+      BANK: 'tutorfee_bank_v1',
+      GOOGLE: 'tutorfee_google_sync_v1',
+    };
+
+    const SEED_STUDENTS = [
+      { id: 'stu_1', name: 'Mỹ Trang', color: '#6366f1', calendarKeyword: 'Mỹ Trang', rateType: 'hourly', unitPrice: 200000, parentContact: '' },
+      { id: 'stu_2', name: 'An', color: '#10b981', calendarKeyword: 'An', rateType: 'hourly', unitPrice: 200000, parentContact: '' },
+      { id: 'stu_3', name: 'Phương Nga', color: '#f59e0b', calendarKeyword: 'Phương Nga', rateType: 'hourly', unitPrice: 200000, parentContact: '' },
+      { id: 'stu_4', name: 'Minh Khang', color: '#3b82f6', calendarKeyword: 'Minh Khang', rateType: 'hourly', unitPrice: 200000, parentContact: '' },
+      { id: 'stu_5', name: 'Hà Linh', color: '#ec4899', calendarKeyword: 'Hà Linh', rateType: 'hourly', unitPrice: 200000, parentContact: '' },
+      { id: 'stu_6', name: 'NEST', color: '#8b5cf6', calendarKeyword: 'NEST', rateType: 'hourly', unitPrice: 200000, parentContact: '' },
+      { id: 'stu_7', name: 'Tuyển 11', color: '#14b8a6', calendarKeyword: 'Tuyển 11', rateType: 'hourly', unitPrice: 200000, parentContact: '' },
+      { id: 'stu_8', name: 'NCT', color: '#f97316', calendarKeyword: 'NCT', rateType: 'hourly', unitPrice: 200000, parentContact: '' },
+    ];
+
+    const SEED_SESSIONS = [
+      { id: 'ses_01', date: '2026-12-02', startTime: '18:00', endTime: '20:00', durationHours: 2.0, studentId: 'stu_2', title: 'An - TV', status: 'completed', note: '', meetLink: 'https://meet.google.com/jvt-nrbz-cua' },
+      { id: 'ses_02', date: '2026-12-02', startTime: '22:00', endTime: '24:00', durationHours: 2.0, studentId: 'stu_1', title: 'Mỹ Trang', status: 'completed', note: '', meetLink: 'https://meet.google.com/qdr-gxqq-hid' },
+      { id: 'ses_03', date: '2026-12-03', startTime: '21:30', endTime: '24:30', durationHours: 3.0, studentId: 'stu_1', title: 'Mỹ Trang', status: 'completed', note: '', meetLink: 'https://meet.google.com/nyz-tper-xhq' },
+      { id: 'ses_04', date: '2026-12-04', startTime: '18:00', endTime: '19:30', durationHours: 1.5, studentId: 'stu_4', title: 'Minh Khang', status: 'completed', note: '', meetLink: 'https://meet.google.com/fwc-mbtc-ide' },
+      { id: 'ses_05', date: '2026-12-04', startTime: '19:30', endTime: '21:30', durationHours: 2.0, studentId: 'stu_3', title: 'Phương Nga', status: 'completed', note: '', meetLink: 'https://meet.google.com/afo-fpwp-hvs' },
+      { id: 'ses_06', date: '2026-12-04', startTime: '21:45', endTime: '23:45', durationHours: 2.0, studentId: 'stu_5', title: 'Hà Linh', status: 'completed', note: '', meetLink: 'https://meet.google.com/ppg-fcrs-moz' },
+      { id: 'ses_07', date: '2026-12-05', startTime: '13:00', endTime: '15:15', durationHours: 2.25, studentId: 'stu_2', title: 'An', status: 'completed', note: '', meetLink: 'https://meet.google.com/agp-wxjt-pir' },
+      { id: 'ses_08', date: '2026-12-05', startTime: '15:15', endTime: '17:15', durationHours: 2.0, studentId: 'stu_3', title: 'Phương Nga', status: 'completed', note: '', meetLink: 'https://meet.google.com/bcf-dtuj-cdy' },
+      { id: 'ses_09', date: '2026-12-05', startTime: '18:30', endTime: '21:30', durationHours: 3.0, studentId: 'stu_1', title: 'Mỹ Trang', status: 'completed', note: '', meetLink: 'https://meet.google.com/omp-fdgj-gco' },
+      { id: 'ses_10', date: '2026-12-06', startTime: '13:30', endTime: '15:30', durationHours: 2.0, studentId: 'stu_2', title: 'An', status: 'completed', note: '', meetLink: 'https://meet.google.com/afu-veyb-wyh' },
+      { id: 'ses_11', date: '2026-12-06', startTime: '19:00', endTime: '22:00', durationHours: 3.0, studentId: 'stu_6', title: 'NEST', status: 'completed', note: '', meetLink: '' },
+      { id: 'ses_12', date: '2026-12-07', startTime: '18:00', endTime: '21:00', durationHours: 3.0, studentId: 'stu_1', title: 'Mỹ Trang', status: 'completed', note: '', meetLink: 'https://meet.google.com/jhz-zecn-uef' },
+      { id: 'ses_13', date: '2026-12-08', startTime: '19:45', endTime: '22:45', durationHours: 3.0, studentId: 'stu_6', title: 'NEST', status: 'completed', note: '', meetLink: '' },
+      { id: 'ses_14', date: '2026-12-09', startTime: '20:00', endTime: '23:00', durationHours: 3.0, studentId: 'stu_1', title: 'Mỹ Trang', status: 'pending', note: '', meetLink: '' },
+      { id: 'ses_15', date: '2026-12-10', startTime: '09:20', endTime: '11:30', durationHours: 2.17, studentId: 'stu_7', title: 'Tuyển 11', status: 'pending', note: '', meetLink: 'https://meet.google.com/khw-ptps-uii' },
+      { id: 'ses_16', date: '2026-12-10', startTime: '19:45', endTime: '21:45', durationHours: 2.0, studentId: 'stu_3', title: 'Phương Nga', status: 'pending', note: '', meetLink: 'https://meet.google.com/mcf-tvfe-fwj' },
+      { id: 'ses_17', date: '2026-12-10', startTime: '21:45', endTime: '24:45', durationHours: 3.0, studentId: 'stu_1', title: 'Mỹ Trang', status: 'pending', note: '', meetLink: 'https://meet.google.com/ygh-zmwz-oqr' },
+      { id: 'ses_18', date: '2026-12-11', startTime: '20:00', endTime: '23:00', durationHours: 3.0, studentId: 'stu_8', title: 'NCT', status: 'pending', note: '', meetLink: '' },
+      { id: 'ses_19', date: '2026-12-12', startTime: '07:00', endTime: '09:30', durationHours: 2.5, studentId: 'stu_7', title: 'Tuyển 11', status: 'pending', note: '', meetLink: 'https://meet.google.com/eci-eqpe-vyd' },
+      { id: 'ses_20', date: '2026-12-12', startTime: '09:30', endTime: '11:00', durationHours: 1.5, studentId: 'stu_4', title: 'Minh Khang', status: 'pending', note: '', meetLink: 'https://meet.google.com/dft-xrba-wjh' },
+      { id: 'ses_21', date: '2026-12-12', startTime: '13:00', endTime: '15:00', durationHours: 2.0, studentId: 'stu_2', title: 'An', status: 'pending', note: '', meetLink: 'https://meet.google.com/qoc-ysmz-eoj' },
+      { id: 'ses_22', date: '2026-12-12', startTime: '15:15', endTime: '17:15', durationHours: 2.0, studentId: 'stu_3', title: 'Phương Nga', status: 'pending', note: '', meetLink: 'https://meet.google.com/rvy-rtxn-qyw' },
+      { id: 'ses_23', date: '2026-12-12', startTime: '19:30', endTime: '21:45', durationHours: 2.25, studentId: 'stu_1', title: 'Mỹ Trang', status: 'pending', note: '', meetLink: 'https://meet.google.com/zoy-tknv-bud' },
+      { id: 'ses_24', date: '2026-12-12', startTime: '21:45', endTime: '23:45', durationHours: 2.0, studentId: 'stu_5', title: 'Hà Linh', status: 'pending', note: '', meetLink: '' },
+      { id: 'ses_25', date: '2026-12-13', startTime: '13:00', endTime: '15:00', durationHours: 2.0, studentId: 'stu_2', title: 'An', status: 'pending', note: '', meetLink: 'https://meet.google.com/kpq-cufc-itp' },
+      { id: 'ses_26', date: '2026-12-13', startTime: '19:00', endTime: '22:00', durationHours: 3.0, studentId: 'stu_6', title: 'NEST', status: 'pending', note: '', meetLink: '' },
+    ];
+
+    const COLOR_PALETTE = [
+      '#6366f1', '#10b981', '#f59e0b', '#3b82f6',
+      '#ec4899', '#8b5cf6', '#14b8a6', '#f97316',
+      '#ef4444', '#06b6d4', '#84cc16', '#a855f7'
+    ];
+
+    const VN_BANKS = [
+      { id: 'VCB', name: 'Vietcombank (VCB)' },
+      { id: 'TCB', name: 'Techcombank (TCB)' },
+      { id: 'MB', name: 'MB Bank (MB)' },
+      { id: 'BIDV', name: 'BIDV' },
+      { id: 'ICB', name: 'VietinBank (ICB)' },
+      { id: 'ACB', name: 'ACB' },
+      { id: 'VPB', name: 'VPBank (VPB)' },
+      { id: 'TPB', name: 'TPBank (TPB)' },
+      { id: 'STB', name: 'Sacombank (STB)' },
+      { id: 'VIB', name: 'VIB' },
+      { id: 'SHB', name: 'SHB' },
+      { id: 'OCB', name: 'OCB' },
+      { id: 'MSB', name: 'MSB' },
+    ];
+
+    // ========================================================================
+    // UTILITY FUNCTIONS
+    // ========================================================================
+    const loadFromStorage = (key, fallback) => {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    };
+
+    const formatVND = (amount) => {
+      const num = Math.round(Number(amount) || 0);
+      return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
+    };
+
+    const formatHours = (hours) => {
+      const num = Number(hours) || 0;
+      return Number.isInteger(num) ? `${num}h` : `${parseFloat(num.toFixed(2))}h`;
+    };
+
+    const formatDateVN = (dateStr) => {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-');
+      return `${d}/${m}/${y}`;
+    };
+
+    const getDayOfWeekVN = (dateStr) => {
+      const days = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return days[dt.getDay()];
+    };
+
+    const calcDurationFromTimes = (startTime, endTime) => {
+      if (!startTime || !endTime) return 0;
+      const [sh, sm] = startTime.split(':').map(Number);
+      const [eh, em] = endTime.split(':').map(Number);
+      let startMins = sh * 60 + sm;
+      let endMins = eh * 60 + em;
+      if (endMins <= startMins) endMins += 24 * 60;
+      return parseFloat(((endMins - startMins) / 60).toFixed(2));
+    };
+
+    const calcSessionFee = (session, student) => {
+      if (!student) return 0;
+      if (student.rateType === 'session') {
+        return Number(student.unitPrice) || 0;
+      }
+      return Math.round((Number(session.durationHours) || 0) * (Number(student.unitPrice) || 0));
+    };
+
+    const getMonthDaysGrid = (year, month) => {
+      const firstDay = new Date(year, month - 1, 1);
+      const lastDay = new Date(year, month, 0);
+      const daysInMonth = lastDay.getDate();
+      let startWeekday = firstDay.getDay();
+      startWeekday = startWeekday === 0 ? 6 : startWeekday - 1;
+
+      const cells = [];
+      for (let i = 0; i < startWeekday; i++) cells.push(null);
+      for (let d = 1; d <= daysInMonth; d++) {
+        const mm = String(month).padStart(2, '0');
+        const dd = String(d).padStart(2, '0');
+        cells.push(`${year}-${mm}-${dd}`);
+      }
+      while (cells.length % 7 !== 0) cells.push(null);
+      return cells;
+    };
+
+    const getWeekDays = (anchorDateStr) => {
+      const [y, m, d] = anchorDateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const day = dt.getDay();
+      const diffToMon = day === 0 ? -6 : 1 - day;
+      const monday = new Date(y, m - 1, d + diffToMon);
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const cur = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+        const yy = cur.getFullYear();
+        const mm = String(cur.getMonth() + 1).padStart(2, '0');
+        const dd = String(cur.getDate()).padStart(2, '0');
+        days.push(`${yy}-${mm}-${dd}`);
+      }
+      return days;
+    };
+
+    const parseICSDate = (val) => {
+      const clean = val.trim();
+      const match = clean.match(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)/);
+      if (!match) return null;
+      const [, y, m, d, hh, mm, ss, isUtc] = match;
+      if (isUtc === 'Z') {
+        return new Date(Date.UTC(+y, +m - 1, +d, +hh, +mm, +ss));
+      }
+      return new Date(+y, +m - 1, +d, +hh, +mm, +ss);
+    };
+
+    const parseICSContent = (text) => {
+      const unfolded = text.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
+      const lines = unfolded.split(/\r?\n/);
+      const events = [];
+      let inEvent = false;
+      let current = {};
+
+      for (const line of lines) {
+        if (line === 'BEGIN:VEVENT') {
+          inEvent = true;
+          current = {};
+        } else if (line === 'END:VEVENT') {
+          inEvent = false;
+          if (current.start && current.end && current.summary) {
+            events.push(current);
+          }
+        } else if (inEvent) {
+          if (line.startsWith('SUMMARY')) {
+            current.summary = line.substring(line.indexOf(':') + 1).trim();
+          } else if (line.startsWith('UID')) {
+            current.uid = line.substring(line.indexOf(':') + 1).trim();
+          } else if (line.startsWith('DTSTART')) {
+            current.start = parseICSDate(line.substring(line.indexOf(':') + 1));
+          } else if (line.startsWith('DTEND')) {
+            current.end = parseICSDate(line.substring(line.indexOf(':') + 1));
+          } else if (line.startsWith('LOCATION') || line.startsWith('DESCRIPTION')) {
+            const val = line.substring(line.indexOf(':') + 1);
+            const meetMatch = val.match(/https:\/\/meet\.google\.com\/[a-z0-9-]+/i);
+            if (meetMatch && !current.meetLink) current.meetLink = meetMatch[0];
+          }
+        }
+      }
+      return events;
+    };
+
+    // ========================================================================
+    // MAIN APPLICATION COMPONENT
+    // ========================================================================
+    function App() {
+      const [toast, setToast] = useState(null);
+
+      // Core Data persisted in localStorage
+      const [students, setStudents] = useState(() => loadFromStorage(STORAGE_KEYS.STUDENTS, SEED_STUDENTS));
+      const [sessions, setSessions] = useState(() => loadFromStorage(STORAGE_KEYS.SESSIONS, SEED_SESSIONS));
+      const [invoices, setInvoices] = useState(() => loadFromStorage(STORAGE_KEYS.INVOICES, {}));
+      const [bankSettings, setBankSettings] = useState(() => loadFromStorage(STORAGE_KEYS.BANK, {
+        bankId: 'VCB',
+        accountNo: '',
+        accountName: '',
+        tutorName: 'Gia sư'
+      }));
+      const [googleSyncSettings, setGoogleSyncSettings] = useState(() => loadFromStorage(STORAGE_KEYS.GOOGLE, {
+        clientId: '',
+        calendarId: 'primary',
+        autoSync: false
+      }));
+
+      // Save to localStorage automatically on state change
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(students)); }, [students]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions)); }, [sessions]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices)); }, [invoices]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.BANK, JSON.stringify(bankSettings)); }, [bankSettings]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.GOOGLE, JSON.stringify(googleSyncSettings)); }, [googleSyncSettings]);
+
+      // Google Calendar Live Sync State
+      const [googleAccessToken, setGoogleAccessToken] = useState('');
+      const [calendarList, setCalendarList] = useState([]);
+      const [isSyncingGoogle, setIsSyncingGoogle] = useState(false);
+      const [lastSyncedAt, setLastSyncedAt] = useState(null);
+
+      // Navigation & View State
+      const [activeTab, setActiveTab] = useState('calendar');
+      const [selectedMonth, setSelectedMonth] = useState('2026-12');
+      const [calendarViewMode, setCalendarViewMode] = useState('month');
+      const [weekAnchorDate, setWeekAnchorDate] = useState('2026-12-07');
+
+      // Filters
+      const [filterStudentId, setFilterStudentId] = useState('all');
+      const [filterStatus, setFilterStatus] = useState('all');
+
+      // Selected Student
+      const [selectedStudentId, setSelectedStudentId] = useState(null);
+      const [invoiceStudentId, setInvoiceStudentId] = useState('stu_1');
+
+      // Modals
+      const [sessionModal, setSessionModal] = useState({ open: false, data: null });
+      const [studentModal, setStudentModal] = useState({ open: false, data: null });
+      const [syncModalOpen, setSyncModalOpen] = useState(false);
+      const [bankModalOpen, setBankModalOpen] = useState(false);
+      const [confirmModal, setConfirmModal] = useState({ open: false, title: '', message: '', onConfirm: null });
+
+      const showToast = (message, type = 'success') => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 3500);
+      };
+
+      useEffect(() => {
+        if (students.length > 0 && !students.find((s) => s.id === invoiceStudentId)) {
+          setInvoiceStudentId(students[0].id);
+        }
+      }, [students, invoiceStudentId]);
+
+      // Derived Data
+      const studentMap = useMemo(() => {
+        const map = {};
+        students.forEach((s) => { map[s.id] = s; });
+        return map;
+      }, [students]);
+
+      const sortedSessions = useMemo(() => {
+        return [...sessions].sort((a, b) => {
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          return (a.startTime || '').localeCompare(b.startTime || '');
+        });
+      }, [sessions]);
+
+      const monthSessions = useMemo(() => {
+        return sortedSessions.filter((s) => s.date && s.date.startsWith(selectedMonth));
+      }, [sortedSessions, selectedMonth]);
+
+      const filteredMonthSessions = useMemo(() => {
+        return monthSessions.filter((s) => {
+          if (filterStudentId !== 'all' && s.studentId !== filterStudentId) return false;
+          if (filterStatus !== 'all' && s.status !== filterStatus) return false;
+          return true;
+        });
+      }, [monthSessions, filterStudentId, filterStatus]);
+
+      const monthlyStats = useMemo(() => {
+        let totalCount = 0;
+        let completedCount = 0;
+        let completedHours = 0;
+        let completedFee = 0;
+        let projectedFee = 0;
+
+        monthSessions.forEach((s) => {
+          if (s.status === 'canceled') return;
+          totalCount++;
+          const stu = studentMap[s.studentId];
+          const fee = calcSessionFee(s, stu);
+          projectedFee += fee;
+          if (s.status === 'completed') {
+            completedCount++;
+            completedHours += Number(s.durationHours) || 0;
+            completedFee += fee;
+          }
+        });
+
+        return { totalCount, completedCount, completedHours, completedFee, projectedFee };
+      }, [monthSessions, studentMap]);
+
+      // CRUD Actions
+      const toggleSessionComplete = (session, e) => {
+        if (e) e.stopPropagation();
+        const nextStatus = session.status === 'completed' ? 'pending' : 'completed';
+        setSessions((prev) => prev.map((s) => (s.id === session.id ? { ...s, status: nextStatus } : s)));
+      };
+
+      const saveSession = (formData) => {
+        const id = formData.id || `ses_${Date.now()}`;
+        const durationHours = calcDurationFromTimes(formData.startTime, formData.endTime);
+        const stu = studentMap[formData.studentId];
+        const payload = {
+          id,
+          googleEventId: formData.googleEventId || '',
+          date: formData.date,
+          startTime: formData.startTime,
+          endTime: formData.endTime,
+          durationHours,
+          studentId: formData.studentId,
+          title: formData.title?.trim() || (stu ? stu.name : 'Ca dạy'),
+          status: formData.status || 'pending',
+          note: formData.note || '',
+          meetLink: (formData.meetLink || '').trim()
+        };
+        setSessions((prev) => {
+          const exists = prev.some((s) => s.id === id);
+          return exists ? prev.map((s) => (s.id === id ? payload : s)) : [...prev, payload];
+        });
+        setSessionModal({ open: false, data: null });
+        showToast(formData.id ? 'Đã cập nhật ca dạy' : 'Đã thêm ca dạy mới');
+      };
+
+      const deleteSession = (sessionId) => {
+        setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+        setSessionModal({ open: false, data: null });
+        showToast('Đã xóa ca dạy');
+      };
+
+      const saveStudent = (formData) => {
+        const id = formData.id || `stu_${Date.now()}`;
+        const payload = {
+          id,
+          name: formData.name.trim(),
+          calendarKeyword: (formData.calendarKeyword || formData.name).trim(),
+          rateType: formData.rateType || 'hourly',
+          unitPrice: Number(formData.unitPrice) || 0,
+          parentContact: formData.parentContact || '',
+          color: formData.color || COLOR_PALETTE[0]
+        };
+        setStudents((prev) => {
+          const exists = prev.some((s) => s.id === id);
+          const next = exists ? prev.map((s) => (s.id === id ? payload : s)) : [...prev, payload];
+          return next.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+        });
+        setStudentModal({ open: false, data: null });
+        showToast(formData.id ? 'Đã cập nhật thông tin học sinh' : 'Đã thêm học sinh mới');
+      };
+
+      const deleteStudent = (studentId) => {
+        setStudents((prev) => prev.filter((s) => s.id !== studentId));
+        if (selectedStudentId === studentId) setSelectedStudentId(null);
+        showToast('Đã xóa học sinh');
+      };
+
+      const toggleInvoicePaid = (studentId, month, totalAmount, totalSessions, totalHours) => {
+        const invId = `${studentId}_${month}`;
+        const current = invoices[invId];
+        const nextStatus = current?.paymentStatus === 'paid' ? 'unpaid' : 'paid';
+        setInvoices((prev) => ({
+          ...prev,
+          [invId]: {
+            id: invId,
+            studentId,
+            billingPeriod: month,
+            totalSessions,
+            totalHours,
+            totalAmount,
+            paymentStatus: nextStatus,
+            updatedAt: new Date().toISOString()
+          }
+        }));
+        showToast(nextStatus === 'paid' ? 'Đã đánh dấu phiếu thu ĐÃ THU' : 'Đã chuyển về CHƯA THU');
+      };
+
+      const saveBankSettings = (data) => {
+        setBankSettings(data);
+        setBankModalOpen(false);
+        showToast('Đã lưu thông tin ngân hàng nhận học phí');
+      };
+
+      // Import parsed calendar events (preserves completed status & notes on update)
+      const importCalendarEvents = async (rawEvents) => {
+        if (!rawEvents.length) return { added: 0, updated: 0, skipped: 0, newStudents: 0 };
+
+        const localStudents = [...students];
+        const localSessions = [...sessions];
+        let added = 0;
+        let updated = 0;
+        let skipped = 0;
+        let newStudentsCount = 0;
+
+        for (const ev of rawEvents) {
+          const startDt = ev.start instanceof Date ? ev.start : new Date(ev.start);
+          const endDt = ev.end instanceof Date ? ev.end : new Date(ev.end);
+          if (isNaN(startDt.getTime()) || isNaN(endDt.getTime())) continue;
+
+          const dateStr = `${startDt.getFullYear()}-${String(startDt.getMonth() + 1).padStart(2, '0')}-${String(startDt.getDate()).padStart(2, '0')}`;
+          const startTime = `${String(startDt.getHours()).padStart(2, '0')}:${String(startDt.getMinutes()).padStart(2, '0')}`;
+          const endTime = `${String(endDt.getHours()).padStart(2, '0')}:${String(endDt.getMinutes()).padStart(2, '0')}`;
+          const durationHours = parseFloat(Math.max(0.25, (endDt - startDt) / 3600000).toFixed(2));
+          const summary = (ev.summary || 'Ca dạy').trim();
+          const meetLink = (ev.meetLink || '').trim();
+
+          let matched = localStudents.find((s) =>
+            summary.toLowerCase().includes((s.calendarKeyword || s.name).toLowerCase())
+          );
+
+          if (!matched) {
+            const cleanName = summary.split('-')[0].trim() || summary;
+            const newId = `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            matched = {
+              id: newId,
+              name: cleanName,
+              calendarKeyword: cleanName,
+              rateType: 'hourly',
+              unitPrice: 200000,
+              parentContact: '',
+              color: COLOR_PALETTE[localStudents.length % COLOR_PALETTE.length]
+            };
+            localStudents.push(matched);
+            newStudentsCount++;
+          }
+
+          const existingIdx = localSessions.findIndex(
+            (s) =>
+              (ev.uid && s.googleEventId && s.googleEventId === ev.uid) ||
+              (s.date === dateStr && s.startTime === startTime && s.studentId === matched.id)
+          );
+
+          if (existingIdx !== -1) {
+            const existing = localSessions[existingIdx];
+            const needsUpdate =
+              existing.date !== dateStr ||
+              existing.startTime !== startTime ||
+              existing.endTime !== endTime ||
+              existing.durationHours !== durationHours ||
+              existing.title !== summary ||
+              (meetLink && existing.meetLink !== meetLink) ||
+              (ev.uid && existing.googleEventId !== ev.uid);
+
+            if (needsUpdate) {
+              localSessions[existingIdx] = {
+                ...existing,
+                googleEventId: ev.uid || existing.googleEventId || '',
+                date: dateStr,
+                startTime,
+                endTime,
+                durationHours,
+                title: summary,
+                meetLink: meetLink || existing.meetLink || ''
+              };
+              updated++;
+            } else {
+              skipped++;
+            }
+            continue;
+          }
+
+          localSessions.push({
+            id: `ses_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            googleEventId: ev.uid || '',
+            date: dateStr,
+            startTime,
+            endTime,
+            durationHours,
+            studentId: matched.id,
+            title: summary,
+            status: 'pending',
+            note: '',
+            meetLink
+          });
+          added++;
+        }
+
+        if (newStudentsCount > 0) {
+          localStudents.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+          setStudents(localStudents);
+        }
+        if (added > 0 || updated > 0) {
+          setSessions(localSessions);
+        }
+        return { added, updated, skipped, newStudents: newStudentsCount };
+      };
+
+      // Fetch user's calendar list after connecting OAuth
+      const fetchUserCalendars = async (token) => {
+        try {
+          const resp = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (!resp.ok) return;
+          const data = await resp.json();
+          const items = (data.items || []).map((c) => ({ id: c.id, summary: c.summary, primary: c.primary }));
+          setCalendarList(items);
+        } catch (err) {
+          console.error('Fetch calendar list error:', err);
+        }
+      };
+
+      // Sync directly from Google Calendar API v3
+      const syncFromGoogleApi = async (tokenOverride, calIdOverride, silent = false) => {
+        const token = tokenOverride || googleAccessToken;
+        const calId = (calIdOverride || googleSyncSettings.calendarId || 'primary').trim();
+        if (!token) {
+          if (!silent) showToast('Vui lòng kết nối tài khoản Google Calendar trước', 'error');
+          return null;
+        }
+
+        setIsSyncingGoogle(true);
+        try {
+          const [y, m] = selectedMonth.split('-').map(Number);
+          const timeMin = new Date(y, m - 1, 1).toISOString();
+          const timeMax = new Date(y, m, 0, 23, 59, 59).toISOString();
+          const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&orderBy=startTime`;
+          const resp = await fetch(url, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            if (resp.status === 401) setGoogleAccessToken('');
+            throw new Error(data.error?.message || 'Không thể lấy dữ liệu từ Google Calendar');
+          }
+
+          const parsed = (data.items || [])
+            .filter((it) => it.start?.dateTime && it.end?.dateTime && it.status !== 'cancelled')
+            .map((it) => ({
+              uid: it.id,
+              summary: it.summary || 'Ca dạy',
+              start: new Date(it.start.dateTime),
+              end: new Date(it.end.dateTime),
+              meetLink:
+                it.hangoutLink ||
+                it.conferenceData?.entryPoints?.find((e) => e.entryPointType === 'video')?.uri ||
+                ''
+            }));
+
+          const res = await importCalendarEvents(parsed);
+          const now = new Date();
+          setLastSyncedAt(now);
+          if (!silent || res.added > 0 || res.updated > 0) {
+            showToast(`Đồng bộ xong (${now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}): +${res.added} mới, ${res.updated} cập nhật`);
+          }
+          return res;
+        } catch (err) {
+          console.error('Google API sync error:', err);
+          if (!silent) showToast(`Lỗi đồng bộ: ${err.message}`, 'error');
+          throw err;
+        } finally {
+          setIsSyncingGoogle(false);
+        }
+      };
+
+      // Auto-sync every 5 minutes when connected & enabled
+      useEffect(() => {
+        if (!googleAccessToken || !googleSyncSettings.autoSync) return;
+        const intervalId = setInterval(() => {
+          syncFromGoogleApi(googleAccessToken, googleSyncSettings.calendarId, true).catch(() => {});
+        }, 5 * 60 * 1000);
+        return () => clearInterval(intervalId);
+      }, [googleAccessToken, googleSyncSettings.autoSync, googleSyncSettings.calendarId, selectedMonth, sessions, students]);
+
+      // Export backup JSON
+      const handleExportBackup = () => {
+        const backup = { students, sessions, invoices, bankSettings, exportedAt: new Date().toISOString() };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `TutorFee_Backup_${selectedMonth}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Đã tải file sao lưu dữ liệu');
+      };
+
+      // Navigation Helpers
+      const [selYear, selMonthNum] = selectedMonth.split('-').map(Number);
+
+      const changeMonth = (delta) => {
+        const dt = new Date(selYear, selMonthNum - 1 + delta, 1);
+        const yy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        setSelectedMonth(`${yy}-${mm}`);
+      };
+
+      const changeWeek = (deltaDays) => {
+        const [y, m, d] = weekAnchorDate.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + deltaDays);
+        const yy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        setWeekAnchorDate(`${yy}-${mm}-${dd}`);
+        setSelectedMonth(`${yy}-${mm}`);
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-50 text-slate-800 pb-12">
+          {/* Toast Notification */}
+          {toast && (
+            <div
+              className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-lg text-sm font-semibold text-white transition-all no-print ${
+                toast.type === 'error' ? 'bg-rose-600' : 'bg-slate-900'
+              }`}
+            >
+              {toast.type === 'error' ? (
+                <Icons.AlertCircle className="w-4 h-4 flex-shrink-0" />
+              ) : (
+                <Icons.CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+              )}
+              <span>{toast.message}</span>
+            </div>
+          )}
+
+          {/* TOP HEADER & NAVIGATION */}
+          <header className="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="flex flex-wrap items-center justify-between py-3 gap-3">
+                {/* Brand */}
+                <div className="flex items-center gap-2.5 order-1">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+                    <Icons.BookOpen className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h1 className="text-base font-extrabold text-slate-900 leading-tight">TutorFee</h1>
+                    <p className="text-[11px] text-slate-400 font-medium">Lịch dạy & Học phí gia sư</p>
+                  </div>
+                </div>
+
+                {/* Navigation Tabs */}
+                <nav className="flex items-center bg-slate-100 p-1 rounded-xl order-3 sm:order-2 w-full sm:w-auto justify-center">
+                  {[
+                    { id: 'calendar', label: 'Lịch chung', Icon: Icons.Calendar },
+                    { id: 'students', label: 'Học sinh', Icon: Icons.Users },
+                    { id: 'invoices', label: 'Phiếu thu', Icon: Icons.FileText },
+                  ].map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+                          isActive ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <tab.Icon className="w-4 h-4" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                {/* Header Actions */}
+                <div className="flex items-center gap-2 order-2 sm:order-3">
+                  {googleAccessToken && (
+                    <button
+                      onClick={() => syncFromGoogleApi()}
+                      disabled={isSyncingGoogle}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition-colors disabled:opacity-50"
+                      title={lastSyncedAt ? `Đồng bộ lần cuối: ${lastSyncedAt.toLocaleTimeString('vi-VN')}` : 'Đồng bộ ngay'}
+                    >
+                      <Icons.RefreshCw className={`w-3.5 h-3.5 ${isSyncingGoogle ? 'animate-spin' : ''}`} />
+                      <span className="hidden lg:inline">Đồng bộ ngay</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setSyncModalOpen(true)}
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-sm font-semibold transition-colors"
+                  >
+                    <Icons.RefreshCw className="w-4 h-4" />
+                    <span className="hidden md:inline">Đồng bộ Google Calendar</span>
+                    <span className="md:hidden">Đồng bộ</span>
+                  </button>
+                  <button
+                    onClick={() => setSessionModal({
+                      open: true,
+                      data: {
+                        date: `${selectedMonth}-09`,
+                        startTime: '18:00',
+                        endTime: '20:00',
+                        studentId: students[0]?.id || '',
+                        status: 'pending',
+                        title: '',
+                        note: '',
+                        meetLink: ''
+                      }
+                    })}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-sm font-semibold shadow-sm transition-colors"
+                  >
+                    <Icons.Plus className="w-4 h-4" />
+                    <span className="hidden sm:inline">Thêm ca dạy</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* MAIN CONTENT */}
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            {/* TAB 1: LỊCH CHUNG */}
+            {activeTab === 'calendar' && (
+              <div className="space-y-6">
+                {/* Summary Stats */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                    <div className="flex items-center justify-between text-slate-500 text-xs font-medium mb-1">
+                      <span>Ca đã hoàn thành</span>
+                      <Icons.CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                    </div>
+                    <div className="text-2xl font-bold text-slate-900">
+                      {monthlyStats.completedCount} <span className="text-sm font-normal text-slate-400">/ {monthlyStats.totalCount} ca</span>
+                    </div>
+                    <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500 rounded-full transition-all"
+                        style={{ width: `${monthlyStats.totalCount ? (monthlyStats.completedCount / monthlyStats.totalCount) * 100 : 0}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                    <div className="flex items-center justify-between text-slate-500 text-xs font-medium mb-1">
+                      <span>Tổng giờ đã dạy</span>
+                      <Icons.Clock className="w-4 h-4 text-indigo-500" />
+                    </div>
+                    <div className="text-2xl font-bold text-slate-900">{formatHours(monthlyStats.completedHours)}</div>
+                    <p className="text-xs text-slate-400 mt-1">Tháng {selMonthNum}/{selYear}</p>
+                  </div>
+
+                  <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                    <div className="flex items-center justify-between text-slate-500 text-xs font-medium mb-1">
+                      <span>Học phí đã hoàn thành</span>
+                      <Icons.DollarSign className="w-4 h-4 text-emerald-600" />
+                    </div>
+                    <div className="text-2xl font-bold text-emerald-600">{formatVND(monthlyStats.completedFee)}</div>
+                    <p className="text-xs text-slate-400 mt-1">Tính trên các ca đã tick</p>
+                  </div>
+
+                  <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                    <div className="flex items-center justify-between text-slate-500 text-xs font-medium mb-1">
+                      <span>Dự kiến cả tháng</span>
+                      <Icons.Sparkles className="w-4 h-4 text-amber-500" />
+                    </div>
+                    <div className="text-2xl font-bold text-slate-900">{formatVND(monthlyStats.projectedFee)}</div>
+                    <p className="text-xs text-slate-400 mt-1">Không tính ca đã hủy</p>
+                  </div>
+                </div>
+
+                {/* Calendar Toolbar */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => calendarViewMode === 'week' ? changeWeek(-7) : changeMonth(-1)}
+                      className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
+                    >
+                      <Icons.ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <div className="min-w-[140px] text-center font-bold text-slate-900">
+                      {calendarViewMode === 'week'
+                        ? `Tuần ${formatDateVN(getWeekDays(weekAnchorDate)[0]).slice(0, 5)} - ${formatDateVN(getWeekDays(weekAnchorDate)[6]).slice(0, 5)}`
+                        : `Tháng ${selMonthNum} / ${selYear}`}
+                    </div>
+                    <button
+                      onClick={() => calendarViewMode === 'week' ? changeWeek(7) : changeMonth(1)}
+                      className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
+                    >
+                      <Icons.ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={filterStudentId}
+                      onChange={(e) => setFilterStudentId(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="all">Tất cả học sinh ({students.length})</option>
+                      {students.map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={filterStatus}
+                      onChange={(e) => setFilterStatus(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="all">Mọi trạng thái</option>
+                      <option value="completed">Đã hoàn thành</option>
+                      <option value="pending">Chưa dạy</option>
+                      <option value="canceled">Nghỉ / Hủy</option>
+                    </select>
+
+                    <div className="flex items-center bg-slate-100 p-1 rounded-xl">
+                      {[
+                        { id: 'month', label: 'Tháng', Icon: Icons.Grid },
+                        { id: 'week', label: 'Tuần', Icon: Icons.Columns },
+                        { id: 'list', label: 'Danh sách', Icon: Icons.List },
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          onClick={() => setCalendarViewMode(m.id)}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                            calendarViewMode === m.id ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <m.Icon className="w-3.5 h-3.5" />
+                          <span>{m.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* VIEW MODE: MONTH GRID */}
+                {calendarViewMode === 'month' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div className="grid grid-cols-7 bg-slate-50 border-b border-slate-200">
+                      {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => (
+                        <div key={d} className="py-2.5 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">
+                          {d}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
+                      {getMonthDaysGrid(selYear, selMonthNum).map((dateStr, idx) => {
+                        const daySessions = dateStr
+                          ? filteredMonthSessions.filter((s) => s.date === dateStr)
+                          : [];
+                        const isToday = dateStr === '2026-12-09';
+                        return (
+                          <div
+                            key={idx}
+                            className={`min-h-[110px] sm:min-h-[130px] p-1.5 sm:p-2 transition-colors ${
+                              dateStr ? 'bg-white hover:bg-slate-50/50' : 'bg-slate-50/60'
+                            }`}
+                          >
+                            {dateStr && (
+                              <>
+                                <div className="flex items-center justify-between mb-1.5">
+                                  <span
+                                    className={`text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full ${
+                                      isToday ? 'bg-indigo-600 text-white' : 'text-slate-700'
+                                    }`}
+                                  >
+                                    {parseInt(dateStr.split('-')[2], 10)}
+                                  </span>
+                                  <button
+                                    onClick={() => setSessionModal({
+                                      open: true,
+                                      data: {
+                                        date: dateStr,
+                                        startTime: '18:00',
+                                        endTime: '20:00',
+                                        studentId: filterStudentId !== 'all' ? filterStudentId : (students[0]?.id || ''),
+                                        status: 'pending',
+                                        title: '',
+                                        note: '',
+                                        meetLink: ''
+                                      }
+                                    })}
+                                    className="opacity-0 hover:opacity-100 focus:opacity-100 text-slate-400 hover:text-indigo-600 p-0.5 rounded"
+                                    title="Thêm ca dạy ngày này"
+                                  >
+                                    <Icons.Plus className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                                <div className="space-y-1">
+                                  {daySessions.map((ses) => {
+                                    const stu = studentMap[ses.studentId];
+                                    const color = stu?.color || '#64748b';
+                                    const isDone = ses.status === 'completed';
+                                    const isCanceled = ses.status === 'canceled';
+                                    return (
+                                      <div
+                                        key={ses.id}
+                                        onClick={() => setSessionModal({ open: true, data: ses })}
+                                        className={`group flex items-start gap-1.5 p-1.5 rounded-lg text-[11px] cursor-pointer border transition-all ${
+                                          isCanceled
+                                            ? 'bg-slate-100 border-slate-200 opacity-60 line-through'
+                                            : isDone
+                                            ? 'bg-emerald-50/70 border-emerald-200 hover:border-emerald-300'
+                                            : 'bg-white border-slate-200 hover:border-indigo-300 shadow-2xs'
+                                        }`}
+                                        style={{ borderLeftWidth: '3px', borderLeftColor: color }}
+                                      >
+                                        <button
+                                          onClick={(e) => toggleSessionComplete(ses, e)}
+                                          className={`mt-0.5 flex-shrink-0 w-4 h-4 rounded flex items-center justify-center border transition-colors ${
+                                            isDone
+                                              ? 'bg-emerald-500 border-emerald-500 text-white'
+                                              : 'border-slate-300 bg-white hover:border-indigo-500'
+                                          }`}
+                                          title={isDone ? 'Bỏ đánh dấu hoàn thành' : 'Đánh dấu đã hoàn thành'}
+                                        >
+                                          {isDone && <Icons.Check className="w-3 h-3 stroke-[3]" />}
+                                        </button>
+                                        <div className="min-w-0 flex-1 leading-tight">
+                                          <div className="flex items-center justify-between gap-1">
+                                            <div className="font-semibold text-slate-800 truncate">{ses.title || stu?.name}</div>
+                                            {ses.meetLink && (
+                                              <a
+                                                href={ses.meetLink}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                onClick={(e) => e.stopPropagation()}
+                                                className="flex-shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 hover:bg-sky-200 text-[9px] font-bold"
+                                                title="Vào phòng học Google Meet"
+                                              >
+                                                <Icons.Video className="w-2.5 h-2.5" />
+                                                <span className="hidden xl:inline">Meet</span>
+                                              </a>
+                                            )}
+                                          </div>
+                                          <div className="text-[10px] text-slate-500 flex items-center justify-between mt-0.5">
+                                            <span>{ses.startTime}-{ses.endTime}</span>
+                                            <span className="font-medium text-slate-600 hidden sm:inline">{formatHours(ses.durationHours)}</span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* VIEW MODE: WEEK */}
+                {calendarViewMode === 'week' && (
+                  <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
+                    {getWeekDays(weekAnchorDate).map((dateStr) => {
+                      const daySessions = sortedSessions.filter((s) => {
+                        if (s.date !== dateStr) return false;
+                        if (filterStudentId !== 'all' && s.studentId !== filterStudentId) return false;
+                        if (filterStatus !== 'all' && s.status !== filterStatus) return false;
+                        return true;
+                      });
+                      const isToday = dateStr === '2026-12-09';
+                      return (
+                        <div key={dateStr} className={`bg-white rounded-2xl border p-3 flex flex-col min-h-[260px] ${isToday ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-slate-200'}`}>
+                          <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                            <div>
+                              <div className="text-xs font-bold text-slate-400 uppercase">{getDayOfWeekVN(dateStr)}</div>
+                              <div className={`text-sm font-bold ${isToday ? 'text-indigo-600' : 'text-slate-800'}`}>
+                                {formatDateVN(dateStr).slice(0, 5)}
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => setSessionModal({
+                                open: true,
+                                data: {
+                                  date: dateStr,
+                                  startTime: '18:00',
+                                  endTime: '20:00',
+                                  studentId: students[0]?.id || '',
+                                  status: 'pending',
+                                  title: '',
+                                  note: '',
+                                  meetLink: ''
+                                }
+                              })}
+                              className="p-1 text-slate-400 hover:text-indigo-600 rounded-lg hover:bg-indigo-50"
+                            >
+                              <Icons.Plus className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <div className="space-y-2 flex-1">
+                            {daySessions.length === 0 ? (
+                              <div className="text-xs text-slate-400 text-center py-6">Trống</div>
+                            ) : (
+                              daySessions.map((ses) => {
+                                const stu = studentMap[ses.studentId];
+                                const isDone = ses.status === 'completed';
+                                return (
+                                  <div
+                                    key={ses.id}
+                                    onClick={() => setSessionModal({ open: true, data: ses })}
+                                    className={`p-2.5 rounded-xl border cursor-pointer transition-all ${
+                                      ses.status === 'canceled'
+                                        ? 'bg-slate-100 border-slate-200 opacity-60 line-through'
+                                        : isDone
+                                        ? 'bg-emerald-50/70 border-emerald-200'
+                                        : 'bg-slate-50 border-slate-200 hover:border-indigo-300'
+                                    }`}
+                                    style={{ borderLeftWidth: '4px', borderLeftColor: stu?.color || '#6366f1' }}
+                                  >
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="font-semibold text-xs text-slate-900">{ses.title || stu?.name}</div>
+                                      <button
+                                        onClick={(e) => toggleSessionComplete(ses, e)}
+                                        className={`w-5 h-5 rounded-md flex items-center justify-center border flex-shrink-0 ${
+                                          isDone ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300'
+                                        }`}
+                                      >
+                                        {isDone && <Icons.Check className="w-3.5 h-3.5 stroke-[3]" />}
+                                      </button>
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+                                      <Icons.Clock className="w-3 h-3" />
+                                      <span>{ses.startTime} - {ses.endTime} ({formatHours(ses.durationHours)})</span>
+                                    </div>
+                                    {ses.meetLink && (
+                                      <a
+                                        href={ses.meetLink}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-100 text-sky-700 hover:bg-sky-200 text-[11px] font-semibold transition-colors"
+                                      >
+                                        <Icons.Video className="w-3 h-3" />
+                                        <span>Vào Meet</span>
+                                      </a>
+                                    )}
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* VIEW MODE: LIST */}
+                {calendarViewMode === 'list' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                          <tr>
+                            <th className="px-4 py-3 w-12 text-center">Tick</th>
+                            <th className="px-4 py-3">Ngày học</th>
+                            <th className="px-4 py-3">Học sinh / Ca dạy</th>
+                            <th className="px-4 py-3">Khung giờ</th>
+                            <th className="px-4 py-3 text-right">Thời lượng</th>
+                            <th className="px-4 py-3 text-right">Học phí</th>
+                            <th className="px-4 py-3 text-center">Google Meet</th>
+                            <th className="px-4 py-3 text-center">Trạng thái</th>
+                            <th className="px-4 py-3 text-right">Thao tác</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredMonthSessions.length === 0 ? (
+                            <tr>
+                              <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
+                                Không có ca dạy nào phù hợp với bộ lọc trong tháng {selMonthNum}/{selYear}.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredMonthSessions.map((ses) => {
+                              const stu = studentMap[ses.studentId];
+                              const isDone = ses.status === 'completed';
+                              const isCanceled = ses.status === 'canceled';
+                              return (
+                                <tr key={ses.id} className={`hover:bg-slate-50/80 ${isCanceled ? 'opacity-50' : ''}`}>
+                                  <td className="px-4 py-3 text-center">
+                                    <button
+                                      onClick={(e) => toggleSessionComplete(ses, e)}
+                                      className={`w-5 h-5 rounded-md inline-flex items-center justify-center border transition-colors ${
+                                        isDone ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300 hover:border-indigo-500'
+                                      }`}
+                                    >
+                                      {isDone && <Icons.Check className="w-3.5 h-3.5 stroke-[3]" />}
+                                    </button>
+                                  </td>
+                                  <td className="px-4 py-3 font-medium text-slate-700 whitespace-nowrap">
+                                    <span className="text-slate-400 mr-1.5">{getDayOfWeekVN(ses.date)}</span>
+                                    {formatDateVN(ses.date)}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="flex items-center gap-2">
+                                      <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: stu?.color || '#94a3b8' }} />
+                                      <div>
+                                        <div className={`font-semibold text-slate-900 ${isCanceled ? 'line-through' : ''}`}>
+                                          {ses.title || stu?.name}
+                                        </div>
+                                        {ses.note && <div className="text-xs text-slate-400">{ses.note}</div>}
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{ses.startTime} - {ses.endTime}</td>
+                                  <td className="px-4 py-3 text-right font-medium text-slate-700">{formatHours(ses.durationHours)}</td>
+                                  <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                                    {isCanceled ? '0 đ' : formatVND(calcSessionFee(ses, stu))}
+                                  </td>
+                                  <td className="px-4 py-3 text-center">
+                                    {ses.meetLink ? (
+                                      <a
+                                        href={ses.meetLink}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-semibold transition-colors"
+                                      >
+                                        <Icons.Video className="w-3.5 h-3.5" />
+                                        <span>Vào Meet</span>
+                                      </a>
+                                    ) : (
+                                      <span className="text-xs text-slate-300">—</span>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3 text-center">
+                                    {isDone ? (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
+                                        Hoàn thành
+                                      </span>
+                                    ) : isCanceled ? (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500">
+                                        Nghỉ / Hủy
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
+                                        Chưa dạy
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3 text-right">
+                                    <button
+                                      onClick={() => setSessionModal({ open: true, data: ses })}
+                                      className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg hover:bg-indigo-50"
+                                    >
+                                      <Icons.Edit2 className="w-4 h-4" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 2: HỌC SINH & LỊCH RIÊNG */}
+            {activeTab === 'students' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-slate-900">Danh sách học sinh ({students.length})</h2>
+                    <button
+                      onClick={() => setStudentModal({
+                        open: true,
+                        data: { name: '', calendarKeyword: '', rateType: 'hourly', unitPrice: 200000, parentContact: '', color: COLOR_PALETTE[students.length % COLOR_PALETTE.length] }
+                      })}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+                    >
+                      <Icons.Plus className="w-3.5 h-3.5" /> Thêm mới
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {students.map((stu) => {
+                      const stuMonthSessions = monthSessions.filter((s) => s.studentId === stu.id && s.status !== 'canceled');
+                      const doneSessions = stuMonthSessions.filter((s) => s.status === 'completed');
+                      const doneHours = doneSessions.reduce((acc, s) => acc + (Number(s.durationHours) || 0), 0);
+                      const doneFee = doneSessions.reduce((acc, s) => acc + calcSessionFee(s, stu), 0);
+                      const isSelected = selectedStudentId === stu.id;
+
+                      return (
+                        <div
+                          key={stu.id}
+                          onClick={() => setSelectedStudentId(stu.id)}
+                          className={`p-4 rounded-2xl border cursor-pointer transition-all bg-white ${
+                            isSelected ? 'border-indigo-500 ring-2 ring-indigo-100 shadow-sm' : 'border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2.5">
+                              <div
+                                className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm"
+                                style={{ backgroundColor: stu.color }}
+                              >
+                                {stu.name.slice(0, 2).toUpperCase()}
+                              </div>
+                              <div>
+                                <div className="font-bold text-slate-900">{stu.name}</div>
+                                <div className="text-xs text-slate-500">
+                                  {formatVND(stu.unitPrice)} / {stu.rateType === 'session' ? 'buổi' : 'giờ'}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="text-sm font-bold text-emerald-600">{formatVND(doneFee)}</div>
+                              <div className="text-xs text-slate-400">
+                                {doneSessions.length}/{stuMonthSessions.length} ca · {formatHours(doneHours)}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-8">
+                  {!selectedStudentId || !studentMap[selectedStudentId] ? (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+                      <Icons.Users className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                      <h3 className="text-base font-bold text-slate-700">Chọn một học sinh để xem lịch riêng</h3>
+                      <p className="text-sm text-slate-400 mt-1">Xem lịch học tháng, ghi chú từng buổi và chỉnh sửa mức học phí.</p>
+                    </div>
+                  ) : (() => {
+                    const stu = studentMap[selectedStudentId];
+                    const stuSessions = monthSessions.filter((s) => s.studentId === stu.id);
+                    const doneSessions = stuSessions.filter((s) => s.status === 'completed');
+                    const doneHours = doneSessions.reduce((acc, s) => acc + (Number(s.durationHours) || 0), 0);
+                    const doneFee = doneSessions.reduce((acc, s) => acc + calcSessionFee(s, stu), 0);
+
+                    return (
+                      <div className="space-y-5">
+                        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                          <div className="flex flex-wrap items-start justify-between gap-4">
+                            <div className="flex items-center gap-3.5">
+                              <div
+                                className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-bold text-lg shadow-sm"
+                                style={{ backgroundColor: stu.color }}
+                              >
+                                {stu.name.slice(0, 2).toUpperCase()}
+                              </div>
+                              <div>
+                                <h2 className="text-xl font-bold text-slate-900">{stu.name}</h2>
+                                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-1">
+                                  <span>Đơn giá: <strong className="text-slate-700">{formatVND(stu.unitPrice)}/{stu.rateType === 'session' ? 'buổi' : 'giờ'}</strong></span>
+                                  <span>Từ khóa lịch: <strong className="text-slate-700">"{stu.calendarKeyword}"</strong></span>
+                                  {stu.parentContact && (
+                                    <span className="flex items-center gap-1"><Icons.Phone className="w-3 h-3" /> {stu.parentContact}</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => {
+                                  setInvoiceStudentId(stu.id);
+                                  setActiveTab('invoices');
+                                }}
+                                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold"
+                              >
+                                <Icons.FileText className="w-3.5 h-3.5" /> Xem phiếu thu
+                              </button>
+                              <button
+                                onClick={() => setStudentModal({ open: true, data: stu })}
+                                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold"
+                              >
+                                <Icons.Edit2 className="w-3.5 h-3.5" /> Sửa
+                              </button>
+                              <button
+                                onClick={() => setConfirmModal({
+                                  open: true,
+                                  title: 'Xóa học sinh',
+                                  message: `Bạn có chắc muốn xóa học sinh "${stu.name}"?`,
+                                  onConfirm: () => {
+                                    deleteStudent(stu.id);
+                                    setConfirmModal({ open: false, title: '', message: '', onConfirm: null });
+                                  }
+                                })}
+                                className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100"
+                                title="Xóa học sinh"
+                              >
+                                <Icons.Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-3 mt-5 pt-4 border-t border-slate-100">
+                            <div>
+                              <div className="text-xs text-slate-400">Số ca hoàn thành</div>
+                              <div className="text-lg font-bold text-slate-900">{doneSessions.length} / {stuSessions.length} ca</div>
+                            </div>
+                            <div>
+                              <div className="text-xs text-slate-400">Tổng giờ tháng {selMonthNum}</div>
+                              <div className="text-lg font-bold text-slate-900">{formatHours(doneHours)}</div>
+                            </div>
+                            <div>
+                              <div className="text-xs text-slate-400">Học phí đã dạy</div>
+                              <div className="text-lg font-bold text-emerald-600">{formatVND(doneFee)}</div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                          <div className="flex items-center justify-between mb-3">
+                            <h3 className="text-sm font-bold text-slate-800">Lịch học riêng tháng {selMonthNum}/{selYear}</h3>
+                            <div className="flex items-center gap-1.5">
+                              <button onClick={() => changeMonth(-1)} className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50"><Icons.ChevronLeft className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => changeMonth(1)} className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50"><Icons.ChevronRight className="w-3.5 h-3.5" /></button>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400 mb-1">
+                            {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => <div key={d}>{d}</div>)}
+                          </div>
+                          <div className="grid grid-cols-7 gap-1">
+                            {getMonthDaysGrid(selYear, selMonthNum).map((dateStr, idx) => {
+                              const dayItems = dateStr ? stuSessions.filter((s) => s.date === dateStr) : [];
+                              return (
+                                <div
+                                  key={idx}
+                                  className={`min-h-[54px] p-1 rounded-lg border text-left ${
+                                    dateStr ? 'border-slate-100 bg-slate-50/40' : 'border-transparent'
+                                  }`}
+                                >
+                                  {dateStr && (
+                                    <>
+                                      <div className="text-[11px] font-semibold text-slate-500">{parseInt(dateStr.split('-')[2], 10)}</div>
+                                      {dayItems.map((ses) => (
+                                        <div
+                                          key={ses.id}
+                                          onClick={() => setSessionModal({ open: true, data: ses })}
+                                          className="mt-0.5 px-1 py-0.5 rounded text-[10px] font-semibold text-white truncate cursor-pointer flex items-center gap-1"
+                                          style={{ backgroundColor: ses.status === 'completed' ? '#10b981' : stu.color, opacity: ses.status === 'canceled' ? 0.4 : 1 }}
+                                        >
+                                          {ses.status === 'completed' && <Icons.Check className="w-2.5 h-2.5 flex-shrink-0" />}
+                                          <span className="truncate">{ses.startTime}</span>
+                                        </div>
+                                      ))}
+                                    </>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                            <h3 className="text-sm font-bold text-slate-800">Chi tiết các buổi học ({stuSessions.length})</h3>
+                            <button
+                              onClick={() => setSessionModal({
+                                open: true,
+                                data: { date: `${selectedMonth}-10`, startTime: '18:00', endTime: '20:00', studentId: stu.id, status: 'pending', title: stu.name, note: '', meetLink: '' }
+                              })}
+                              className="text-xs font-semibold text-indigo-600 hover:underline flex items-center gap-1"
+                            >
+                              <Icons.Plus className="w-3.5 h-3.5" /> Thêm buổi cho {stu.name}
+                            </button>
+                          </div>
+                          <div className="divide-y divide-slate-100">
+                            {stuSessions.length === 0 ? (
+                              <div className="p-8 text-center text-sm text-slate-400">Chưa có buổi học nào trong tháng {selMonthNum}/{selYear}.</div>
+                            ) : (
+                              stuSessions.map((ses) => {
+                                const isDone = ses.status === 'completed';
+                                return (
+                                  <div key={ses.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <button
+                                        onClick={(e) => toggleSessionComplete(ses, e)}
+                                        className={`w-5 h-5 rounded-md flex items-center justify-center border flex-shrink-0 ${
+                                          isDone ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300'
+                                        }`}
+                                      >
+                                        {isDone && <Icons.Check className="w-3.5 h-3.5 stroke-[3]" />}
+                                      </button>
+                                      <div className="min-w-0">
+                                        <div className="text-sm font-semibold text-slate-900">
+                                          {getDayOfWeekVN(ses.date)}, {formatDateVN(ses.date)} · {ses.startTime} - {ses.endTime}
+                                        </div>
+                                        <div className="text-xs text-slate-500 truncate">
+                                          {ses.note ? `Ghi chú: ${ses.note}` : 'Chưa có ghi chú bài học'}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-3 flex-shrink-0">
+                                      {ses.meetLink && (
+                                        <a
+                                          href={ses.meetLink}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-semibold transition-colors"
+                                        >
+                                          <Icons.Video className="w-3.5 h-3.5" />
+                                          <span className="hidden sm:inline">Vào Meet</span>
+                                        </a>
+                                      )}
+                                      <div className="text-right">
+                                        <div className="text-sm font-bold text-slate-800">{formatVND(calcSessionFee(ses, stu))}</div>
+                                        <div className="text-xs text-slate-400">{formatHours(ses.durationHours)}</div>
+                                      </div>
+                                      <button
+                                        onClick={() => setSessionModal({ open: true, data: ses })}
+                                        className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg hover:bg-indigo-50"
+                                      >
+                                        <Icons.Edit2 className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: PHIẾU THU HỌC PHÍ */}
+            {activeTab === 'invoices' && (() => {
+              const stu = studentMap[invoiceStudentId];
+              const completedSessions = sortedSessions.filter(
+                (s) => s.studentId === invoiceStudentId && s.date.startsWith(selectedMonth) && s.status === 'completed'
+              );
+              const totalHours = completedSessions.reduce((acc, s) => acc + (Number(s.durationHours) || 0), 0);
+              const totalAmount = completedSessions.reduce((acc, s) => acc + calcSessionFee(s, stu), 0);
+              const invKey = `${invoiceStudentId}_${selectedMonth}`;
+              const isPaid = invoices[invKey]?.paymentStatus === 'paid';
+
+              const qrAddInfo = encodeURIComponent(`Hoc phi T${selMonthNum} ${stu?.name || ''}`);
+              const qrAccName = encodeURIComponent(bankSettings.accountName || '');
+              const vietQrUrl = bankSettings.bankId && bankSettings.accountNo && totalAmount > 0
+                ? `https://img.vietqr.io/image/${bankSettings.bankId}-${bankSettings.accountNo}-compact2.png?amount=${Math.round(totalAmount)}&addInfo=${qrAddInfo}&accountName=${qrAccName}`
+                : null;
+
+              return (
+                <div className="space-y-6">
+                  <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <select
+                        value={invoiceStudentId}
+                        onChange={(e) => setInvoiceStudentId(e.target.value)}
+                        className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      >
+                        {students.map((s) => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </select>
+
+                      <div className="flex items-center gap-1.5">
+                        <button onClick={() => changeMonth(-1)} className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50"><Icons.ChevronLeft className="w-4 h-4" /></button>
+                        <span className="px-3 font-bold text-sm text-slate-800">Tháng {selMonthNum}/{selYear}</span>
+                        <button onClick={() => changeMonth(1)} className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50"><Icons.ChevronRight className="w-4 h-4" /></button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        onClick={() => setBankModalOpen(true)}
+                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-semibold"
+                      >
+                        <Icons.CreditCard className="w-4 h-4" /> Cài đặt VietQR
+                      </button>
+
+                      <button
+                        onClick={() => toggleInvoicePaid(invoiceStudentId, selectedMonth, totalAmount, completedSessions.length, totalHours)}
+                        className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                          isPaid
+                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                        }`}
+                      >
+                        {isPaid ? <Icons.CheckCircle2 className="w-4 h-4" /> : <Icons.Circle className="w-4 h-4" />}
+                        <span>{isPaid ? 'Đã thu tiền' : 'Đánh dấu Đã thu'}</span>
+                      </button>
+
+                      <button
+                        onClick={() => window.print()}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-sm font-semibold shadow-sm"
+                      >
+                        <Icons.Printer className="w-4 h-4" /> In / Lưu PDF
+                      </button>
+                    </div>
+                  </div>
+
+                  <div id="printable-invoice" className="bg-white rounded-3xl border border-slate-200 shadow-sm max-w-3xl mx-auto p-6 sm:p-10">
+                    <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b-2 border-slate-100">
+                      <div>
+                        <div className="text-xs font-bold uppercase tracking-widest text-indigo-600 mb-1">Thông báo & Phiếu thu học phí</div>
+                        <h2 className="text-2xl font-bold text-slate-900">HỌC PHÍ THÁNG {selMonthNum}/{selYear}</h2>
+                        <p className="text-sm text-slate-500 mt-1">Người lập: {bankSettings.tutorName || 'Gia sư'}</p>
+                      </div>
+                      <div className="text-right">
+                        <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                          isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                        }`}>
+                          {isPaid ? 'ĐÃ THANH TOÁN' : 'CHƯA THANH TOÁN'}
+                        </div>
+                        <div className="text-xs text-slate-400 mt-2">Mã phiếu: #{invKey.toUpperCase()}</div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-5 border-b border-slate-100 text-sm">
+                      <div>
+                        <div className="text-xs text-slate-400 uppercase font-semibold">Học sinh / Lớp</div>
+                        <div className="text-base font-bold text-slate-900 mt-0.5">{stu?.name || '---'}</div>
+                        {stu?.parentContact && <div className="text-slate-500 text-xs mt-0.5">Phụ huynh: {stu.parentContact}</div>}
+                      </div>
+                      <div className="sm:text-right">
+                        <div className="text-xs text-slate-400 uppercase font-semibold">Hình thức tính phí</div>
+                        <div className="font-semibold text-slate-800 mt-0.5">
+                          {formatVND(stu?.unitPrice || 0)} / {stu?.rateType === 'session' ? 'buổi' : 'giờ'}
+                        </div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          Tổng cộng: {completedSessions.length} buổi ({formatHours(totalHours)})
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="py-5">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                            <th className="py-2.5 text-left w-10">STT</th>
+                            <th className="py-2.5 text-left">Ngày học</th>
+                            <th className="py-2.5 text-left">Khung giờ</th>
+                            <th className="py-2.5 text-right">Thời lượng</th>
+                            <th className="py-2.5 text-right">Đơn giá</th>
+                            <th className="py-2.5 text-right">Thành tiền</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {completedSessions.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="py-8 text-center text-slate-400">
+                                Chưa có ca dạy nào được tick hoàn thành trong tháng {selMonthNum}/{selYear}.
+                              </td>
+                            </tr>
+                          ) : (
+                            completedSessions.map((ses, idx) => (
+                              <tr key={ses.id}>
+                                <td className="py-2.5 text-slate-400">{idx + 1}</td>
+                                <td className="py-2.5 font-medium text-slate-800">
+                                  {getDayOfWeekVN(ses.date)}, {formatDateVN(ses.date)}
+                                </td>
+                                <td className="py-2.5 text-slate-600">{ses.startTime} - {ses.endTime}</td>
+                                <td className="py-2.5 text-right text-slate-700">{formatHours(ses.durationHours)}</td>
+                                <td className="py-2.5 text-right text-slate-600">{formatVND(stu?.unitPrice || 0)}</td>
+                                <td className="py-2.5 text-right font-semibold text-slate-900">{formatVND(calcSessionFee(ses, stu))}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="pt-5 border-t-2 border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                      <div>
+                        <div className="text-xs font-bold uppercase text-slate-400">Tổng học phí cần thanh toán</div>
+                        <div className="text-3xl font-extrabold text-indigo-600 mt-1">{formatVND(totalAmount)}</div>
+                        {bankSettings.accountNo ? (
+                          <div className="mt-3 text-xs text-slate-600 space-y-0.5 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                            <div className="font-bold text-slate-800">Thông tin chuyển khoản:</div>
+                            <div>Ngân hàng: <strong>{VN_BANKS.find((b) => b.id === bankSettings.bankId)?.name || bankSettings.bankId}</strong></div>
+                            <div>Số tài khoản: <strong>{bankSettings.accountNo}</strong></div>
+                            {bankSettings.accountName && <div>Chủ tài khoản: <strong>{bankSettings.accountName}</strong></div>}
+                            <div>Nội dung: <strong>Hoc phi T{selMonthNum} {stu?.name}</strong></div>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-400 mt-2 no-print">
+                            Nhấn "Cài đặt VietQR" ở phía trên để hiển thị mã QR chuyển khoản tự động.
+                          </p>
+                        )}
+                      </div>
+
+                      {vietQrUrl && (
+                        <div className="flex flex-col items-center bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
+                          <img src={vietQrUrl} alt="Mã VietQR thanh toán học phí" className="w-44 h-auto rounded-xl" />
+                          <span className="text-[11px] text-slate-500 mt-1 font-medium">Quét mã để chuyển khoản nhanh</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </main>
+
+          {/* FOOTER */}
+          <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 no-print">
+            <span>Dữ liệu được lưu tự động trên trình duyệt của bạn.</span>
+            <button onClick={handleExportBackup} className="inline-flex items-center gap-1 text-slate-500 hover:text-indigo-600 font-medium">
+              <Icons.Download className="w-3.5 h-3.5" /> Tải bản sao lưu (.json)
+            </button>
+          </footer>
+
+          {/* MODALS */}
+          {sessionModal.open && (
+            <SessionModal
+              initialData={sessionModal.data}
+              students={students}
+              onClose={() => setSessionModal({ open: false, data: null })}
+              onSave={saveSession}
+              onDelete={(id) => setConfirmModal({
+                open: true,
+                title: 'Xóa ca dạy',
+                message: 'Bạn có chắc chắn muốn xóa ca dạy này không?',
+                onConfirm: () => {
+                  deleteSession(id);
+                  setConfirmModal({ open: false, title: '', message: '', onConfirm: null });
+                }
+              })}
+            />
+          )}
+
+          {studentModal.open && (
+            <StudentModal
+              initialData={studentModal.data}
+              onClose={() => setStudentModal({ open: false, data: null })}
+              onSave={saveStudent}
+            />
+          )}
+
+          {syncModalOpen && (
+            <GoogleSyncModal
+              selectedMonth={selectedMonth}
+              syncSettings={googleSyncSettings}
+              onSaveSettings={setGoogleSyncSettings}
+              accessToken={googleAccessToken}
+              onSetAccessToken={setGoogleAccessToken}
+              calendarList={calendarList}
+              onFetchCalendars={fetchUserCalendars}
+              onSyncApi={syncFromGoogleApi}
+              isSyncing={isSyncingGoogle}
+              lastSyncedAt={lastSyncedAt}
+              onClose={() => setSyncModalOpen(false)}
+              onImport={importCalendarEvents}
+              showToast={showToast}
+            />
+          )}
+
+          {bankModalOpen && (
+            <BankSettingsModal
+              initialData={bankSettings}
+              onClose={() => setBankModalOpen(false)}
+              onSave={saveBankSettings}
+            />
+          )}
+
+          {confirmModal.open && (
+            <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl">
+                <h3 className="text-lg font-bold text-slate-900">{confirmModal.title}</h3>
+                <p className="text-sm text-slate-600 mt-2">{confirmModal.message}</p>
+                <div className="flex justify-end gap-2 mt-6">
+                  <button
+                    onClick={() => setConfirmModal({ open: false, title: '', message: '', onConfirm: null })}
+                    className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    onClick={confirmModal.onConfirm}
+                    className="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700"
+                  >
+                    Xác nhận xóa
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ========================================================================
+    // SUB-COMPONENT: SESSION MODAL
+    // ========================================================================
+    function SessionModal({ initialData, students, onClose, onSave, onDelete }) {
+      const [form, setForm] = useState({
+        id: initialData?.id || '',
+        googleEventId: initialData?.googleEventId || '',
+        date: initialData?.date || '2026-12-09',
+        startTime: initialData?.startTime || '18:00',
+        endTime: initialData?.endTime || '20:00',
+        studentId: initialData?.studentId || (students[0]?.id || ''),
+        title: initialData?.title || '',
+        status: initialData?.status || 'pending',
+        note: initialData?.note || '',
+        meetLink: initialData?.meetLink || ''
+      });
+      const [copied, setCopied] = useState(false);
+
+      const durationPreview = calcDurationFromTimes(form.startTime, form.endTime);
+
+      const handleCopyMeet = () => {
+        if (!form.meetLink) return;
+        navigator.clipboard?.writeText(form.meetLink);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!form.studentId || !form.date) return;
+        onSave(form);
+      };
+
+      return (
+        <div className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-slate-900">{form.id ? 'Chi tiết / Sửa ca dạy' : 'Thêm ca dạy mới'}</h3>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"><Icons.X className="w-5 h-5" /></button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Học sinh / Lớp *</label>
+                <select
+                  value={form.studentId}
+                  onChange={(e) => setForm({ ...form, studentId: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  required
+                >
+                  {students.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Tiêu đề ca dạy (tùy chọn)</label>
+                <input
+                  type="text"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  placeholder="Để trống sẽ lấy tên học sinh"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Ngày học *</label>
+                  <input
+                    type="date"
+                    value={form.date}
+                    onChange={(e) => setForm({ ...form, date: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Bắt đầu</label>
+                  <input
+                    type="time"
+                    value={form.startTime}
+                    onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Kết thúc</label>
+                  <input
+                    type="time"
+                    value={form.endTime}
+                    onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+                <span className="text-slate-500">Thời lượng dự tính:</span>
+                <span className="font-bold text-indigo-600">{formatHours(durationPreview)}</span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Trạng thái ca dạy</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'pending', label: 'Chưa dạy', active: 'bg-amber-100 text-amber-800 border-amber-300' },
+                    { id: 'completed', label: 'Hoàn thành', active: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+                    { id: 'canceled', label: 'Nghỉ / Hủy', active: 'bg-slate-200 text-slate-700 border-slate-300' },
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setForm({ ...form, status: st.id })}
+                      className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
+                        form.status === st.id ? st.active : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Link phòng học Google Meet</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="url"
+                    value={form.meetLink}
+                    onChange={(e) => setForm({ ...form, meetLink: e.target.value })}
+                    placeholder="https://meet.google.com/xxx-xxxx-xxx"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  {form.meetLink && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleCopyMeet}
+                        className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
+                        title="Sao chép link Meet"
+                      >
+                        {copied ? <Icons.Check className="w-4 h-4 text-emerald-600" /> : <Icons.Copy className="w-4 h-4" />}
+                      </button>
+                      <a
+                        href={form.meetLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-sky-600 text-white hover:bg-sky-700 text-xs font-semibold whitespace-nowrap"
+                      >
+                        <Icons.Video className="w-3.5 h-3.5" />
+                        <span>Vào Meet</span>
+                      </a>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Ghi chú bài học</label>
+                <textarea
+                  rows={2}
+                  value={form.note}
+                  onChange={(e) => setForm({ ...form, note: e.target.value })}
+                  placeholder="Nội dung đã dạy, bài tập về nhà..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                {form.id ? (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(form.id)}
+                    className="flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 px-2 py-1.5"
+                  >
+                    <Icons.Trash2 className="w-4 h-4" /> Xóa ca
+                  </button>
+                ) : <div />}
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                    Hủy
+                  </button>
+                  <button type="submit" className="px-5 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700">
+                    Lưu ca dạy
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ========================================================================
+    // SUB-COMPONENT: STUDENT MODAL
+    // ========================================================================
+    function StudentModal({ initialData, onClose, onSave }) {
+      const [form, setForm] = useState({
+        id: initialData?.id || '',
+        name: initialData?.name || '',
+        calendarKeyword: initialData?.calendarKeyword || '',
+        rateType: initialData?.rateType || 'hourly',
+        unitPrice: initialData?.unitPrice ?? 200000,
+        parentContact: initialData?.parentContact || '',
+        color: initialData?.color || COLOR_PALETTE[0]
+      });
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!form.name.trim()) return;
+        onSave(form);
+      };
+
+      return (
+        <div className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-slate-900">{form.id ? 'Chỉnh sửa học sinh' : 'Thêm học sinh mới'}</h3>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"><Icons.X className="w-5 h-5" /></button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Tên học sinh / Lớp *</label>
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value, calendarKeyword: form.id ? form.calendarKeyword : e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Từ khóa khớp Google Calendar</label>
+                <input
+                  type="text"
+                  value={form.calendarKeyword}
+                  onChange={(e) => setForm({ ...form, calendarKeyword: e.target.value })}
+                  placeholder="VD: Mỹ Trang"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Cách tính học phí</label>
+                  <select
+                    value={form.rateType}
+                    onChange={(e) => setForm({ ...form, rateType: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  >
+                    <option value="hourly">Theo giờ (VNĐ/giờ)</option>
+                    <option value="session">Theo buổi (VNĐ/buổi)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Đơn giá (VNĐ)</label>
+                  <input
+                    type="number"
+                    step="1000"
+                    min="0"
+                    value={form.unitPrice}
+                    onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Liên hệ phụ huynh (SĐT / Tên)</label>
+                <input
+                  type="text"
+                  value={form.parentContact}
+                  onChange={(e) => setForm({ ...form, parentContact: e.target.value })}
+                  placeholder="VD: Chị Lan - 0912345678"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Màu đại diện trên lịch</label>
+                <div className="flex flex-wrap gap-2">
+                  {COLOR_PALETTE.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setForm({ ...form, color: c })}
+                      className={`w-7 h-7 rounded-full transition-transform ${form.color === c ? 'scale-110 ring-2 ring-offset-2 ring-slate-800' : ''}`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Hủy</button>
+                <button type="submit" className="px-5 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700">Lưu thông tin</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ========================================================================
+    // SUB-COMPONENT: BANK / VIETQR SETTINGS MODAL
+    // ========================================================================
+    function BankSettingsModal({ initialData, onClose, onSave }) {
+      const [form, setForm] = useState(initialData);
+
+      return (
+        <div className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-slate-900">Cài đặt VietQR & Gia sư</h3>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"><Icons.X className="w-5 h-5" /></button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSave(form);
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Tên giáo viên / Gia sư (hiển thị trên phiếu thu)</label>
+                <input
+                  type="text"
+                  value={form.tutorName || ''}
+                  onChange={(e) => setForm({ ...form, tutorName: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Ngân hàng</label>
+                <select
+                  value={form.bankId || 'VCB'}
+                  onChange={(e) => setForm({ ...form, bankId: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                >
+                  {VN_BANKS.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Số tài khoản</label>
+                <input
+                  type="text"
+                  value={form.accountNo || ''}
+                  onChange={(e) => setForm({ ...form, accountNo: e.target.value.trim() })}
+                  placeholder="VD: 0123456789"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Tên chủ tài khoản (không dấu)</label>
+                <input
+                  type="text"
+                  value={form.accountName || ''}
+                  onChange={(e) => setForm({ ...form, accountName: e.target.value.toUpperCase() })}
+                  placeholder="VD: NGUYEN VAN A"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Hủy</button>
+                <button type="submit" className="px-5 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700">Lưu cài đặt</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ========================================================================
+    // SUB-COMPONENT: GOOGLE CALENDAR SYNC MODAL
+    // ========================================================================
+    function GoogleSyncModal({
+      selectedMonth,
+      syncSettings,
+      onSaveSettings,
+      accessToken,
+      onSetAccessToken,
+      calendarList,
+      onFetchCalendars,
+      onSyncApi,
+      isSyncing,
+      lastSyncedAt,
+      onClose,
+      onImport,
+      showToast
+    }) {
+      const [mode, setMode] = useState('api');
+      const [busy, setBusy] = useState(false);
+      const [resultMsg, setResultMsg] = useState('');
+      const [clientId, setClientId] = useState(syncSettings?.clientId || '');
+      const [calendarId, setCalendarId] = useState(syncSettings?.calendarId || 'primary');
+      const [autoSync, setAutoSync] = useState(Boolean(syncSettings?.autoSync));
+      const [copiedOrigin, setCopiedOrigin] = useState(false);
+      const fileInputRef = useRef(null);
+
+      const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+
+      const handleCopyOrigin = () => {
+        if (!currentOrigin) return;
+        navigator.clipboard?.writeText(currentOrigin);
+        setCopiedOrigin(true);
+        setTimeout(() => setCopiedOrigin(false), 2000);
+      };
+
+      const handleFileChange = async (file) => {
+        if (!file) return;
+        setBusy(true);
+        setResultMsg('');
+        try {
+          const text = await file.text();
+          const events = parseICSContent(text);
+          if (events.length === 0) {
+            setResultMsg('Không tìm thấy sự kiện hợp lệ nào trong file .ics.');
+          } else {
+            const res = await onImport(events);
+            setResultMsg(`Đồng bộ hoàn tất: Thêm mới ${res.added} ca dạy, cập nhật ${res.updated} ca, bỏ qua ${res.skipped} ca không đổi.`);
+            showToast(`Đã nhập ${res.added} ca dạy từ file .ics`);
+          }
+        } catch (err) {
+          setResultMsg('Lỗi khi đọc file .ics. Vui lòng kiểm tra lại định dạng file.');
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const handleConnectGoogle = () => {
+        if (!clientId.trim()) {
+          setResultMsg('Vui lòng nhập Google OAuth Client ID trước khi kết nối.');
+          return;
+        }
+        onSaveSettings({ clientId: clientId.trim(), calendarId: calendarId.trim() || 'primary', autoSync });
+        setBusy(true);
+        setResultMsg('');
+
+        if (!window.google?.accounts?.oauth2) {
+          setResultMsg('Thư viện Google OAuth chưa tải xong. Vui lòng kiểm tra kết nối mạng và thử lại.');
+          setBusy(false);
+          return;
+        }
+
+        try {
+          const tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId.trim(),
+            scope: 'https://www.googleapis.com/auth/calendar.readonly',
+            callback: async (tokenResponse) => {
+              if (tokenResponse.error) {
+                setResultMsg(`Lỗi xác thực Google: ${tokenResponse.error}`);
+                setBusy(false);
+                return;
+              }
+              onSetAccessToken(tokenResponse.access_token);
+              onFetchCalendars(tokenResponse.access_token);
+              try {
+                const res = await onSyncApi(tokenResponse.access_token, calendarId.trim() || 'primary', false);
+                if (res) {
+                  setResultMsg(`Kết nối & đồng bộ thành công: +${res.added} ca mới, ${res.updated} ca cập nhật (giữ nguyên tick & ghi chú).`);
+                }
+              } catch (err) {
+                setResultMsg(`Lỗi API: ${err.message}`);
+              } finally {
+                setBusy(false);
+              }
+            }
+          });
+          tokenClient.requestAccessToken();
+        } catch (err) {
+          setResultMsg(`Không thể khởi tạo Google OAuth: ${err.message}`);
+          setBusy(false);
+        }
+      };
+
+      const handleToggleAutoSync = () => {
+        const next = !autoSync;
+        setAutoSync(next);
+        onSaveSettings({ clientId: clientId.trim(), calendarId: calendarId.trim() || 'primary', autoSync: next });
+        showToast(next ? 'Đã bật tự động đồng bộ mỗi 5 phút' : 'Đã tắt tự động đồng bộ');
+      };
+
+      return (
+        <div className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Icons.RefreshCw className="w-5 h-5 text-indigo-600" /> Đồng bộ Google Calendar
+              </h3>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"><Icons.X className="w-5 h-5" /></button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl mb-5">
+              <button
+                onClick={() => { setMode('api'); setResultMsg(''); }}
+                className={`py-2 rounded-lg text-xs font-bold transition-all ${mode === 'api' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600'}`}
+              >
+                Trực tiếp Google API (Khuyên dùng)
+              </button>
+              <button
+                onClick={() => { setMode('ics'); setResultMsg(''); }}
+                className={`py-2 rounded-lg text-xs font-bold transition-all ${mode === 'ics' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600'}`}
+              >
+                Nhập file .ics thủ công
+              </button>
+            </div>
+
+            {mode === 'api' ? (
+              <div className="space-y-4">
+                {/* Current Origin Helper for Google Cloud Console */}
+                <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs">
+                  <div className="font-bold text-indigo-900 mb-1">Đường dẫn Authorized JavaScript origins của trang này:</div>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 bg-white px-2.5 py-1.5 rounded-lg border border-indigo-200 text-indigo-700 font-mono truncate">
+                      {currentOrigin}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={handleCopyOrigin}
+                      className="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 flex items-center gap-1 flex-shrink-0"
+                    >
+                      {copiedOrigin ? <Icons.Check className="w-3.5 h-3.5" /> : <Icons.Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedOrigin ? 'Đã copy' : 'Copy'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Connection Status */}
+                <div className={`flex items-center justify-between p-3 rounded-xl border text-xs ${
+                  accessToken ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-600'
+                }`}>
+                  <div className="flex items-center gap-2 font-semibold">
+                    <span className={`w-2.5 h-2.5 rounded-full ${accessToken ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                    <span>{accessToken ? 'Đã kết nối Google Calendar' : 'Chưa kết nối tài khoản Google'}</span>
+                  </div>
+                  {lastSyncedAt && (
+                    <span className="text-[11px] opacity-80">
+                      Cập nhật lúc {lastSyncedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Google OAuth 2.0 Client ID</label>
+                  <input
+                    type="text"
+                    value={clientId}
+                    onChange={(e) => setClientId(e.target.value)}
+                    placeholder="xxxxxx.apps.googleusercontent.com"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Chọn lịch dạy học (Calendar ID)</label>
+                  {calendarList.length > 0 ? (
+                    <select
+                      value={calendarId}
+                      onChange={(e) => {
+                        setCalendarId(e.target.value);
+                        onSaveSettings({ clientId: clientId.trim(), calendarId: e.target.value, autoSync });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      {calendarList.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.summary} {c.primary ? '(Lịch chính)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={calendarId}
+                      onChange={(e) => setCalendarId(e.target.value)}
+                      placeholder="primary"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  )}
+                </div>
+
+                {/* Auto-sync toggle */}
+                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div>
+                    <div className="text-xs font-bold text-slate-800">Tự động đồng bộ mỗi 5 phút</div>
+                    <div className="text-[11px] text-slate-500">Tự cập nhật giờ học, lịch mới & link Meet khi mở web</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleAutoSync}
+                    className={`relative w-11 h-6 rounded-full transition-colors ${autoSync ? 'bg-indigo-600' : 'bg-slate-300'}`}
+                  >
+                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${autoSync ? 'translate-x-5' : ''}`} />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={handleConnectGoogle}
+                    disabled={busy || isSyncing}
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    {busy ? 'Đang kết nối...' : accessToken ? 'Kết nối lại Google' : 'Kết nối Google Calendar'}
+                  </button>
+
+                  {accessToken && (
+                    <button
+                      onClick={async () => {
+                        onSaveSettings({ clientId: clientId.trim(), calendarId: calendarId.trim() || 'primary', autoSync });
+                        const res = await onSyncApi(accessToken, calendarId.trim() || 'primary', false);
+                        if (res) {
+                          setResultMsg(`Đồng bộ xong tháng ${selectedMonth}: +${res.added} mới, ${res.updated} cập nhật.`);
+                        }
+                      }}
+                      disabled={isSyncing}
+                      className="py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-50 flex items-center gap-1.5"
+                    >
+                      <Icons.RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                      <span>Đồng bộ ngay</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (e.dataTransfer.files?.[0]) handleFileChange(e.dataTransfer.files[0]);
+                  }}
+                  className="border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/40 rounded-2xl p-8 text-center cursor-pointer transition-colors"
+                >
+                  <Icons.Upload className="w-8 h-8 text-indigo-500 mx-auto mb-2" />
+                  <div className="text-sm font-bold text-slate-800">Kéo thả hoặc bấm để chọn file .ics</div>
+                  <p className="text-xs text-slate-500 mt-1">Tự động khớp học sinh theo từ khóa, tính giờ & chống trùng ca</p>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".ics,text/calendar"
+                    className="hidden"
+                    onChange={(e) => handleFileChange(e.target.files?.[0])}
+                  />
+                </div>
+              </div>
+            )}
+
+            {resultMsg && (
+              <div className="mt-4 p-3 rounded-xl bg-indigo-50 text-indigo-800 text-xs font-medium">
+                {resultMsg}
+              </div>
+            )}
+
+            <div className="flex justify-end mt-5">
+              <button onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Đóng</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
